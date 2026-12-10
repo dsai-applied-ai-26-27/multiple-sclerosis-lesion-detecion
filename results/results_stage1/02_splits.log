@@ -1,0 +1,8 @@
+2026-11-23 16:00:12 | INFO    | not used for training (QC exclusion): P049_T2
+2026-11-23 16:00:12 | INFO    | fold 0: val 11 patients / 17 scans | train 75 scans | val lesion vol mean 12.6 mL, lesions/scan 23.6
+2026-11-23 16:00:12 | INFO    | fold 1: val 10 patients / 15 scans | train 77 scans | val lesion vol mean 11.3 mL, lesions/scan 29.7
+2026-11-23 16:00:12 | INFO    | fold 2: val 11 patients / 25 scans | train 67 scans | val lesion vol mean 12.3 mL, lesions/scan 31.6
+2026-11-23 16:00:12 | INFO    | fold 3: val 11 patients / 19 scans | train 73 scans | val lesion vol mean 12.6 mL, lesions/scan 23.2
+2026-11-23 16:00:12 | INFO    | fold 4: val 10 patients / 16 scans | train 76 scans | val lesion vol mean 12.1 mL, lesions/scan 23.2
+2026-11-23 16:00:12 | INFO    | test: 22 scans, never used before final evaluation
+2026-11-23 16:00:12 | INFO    | written /home/jovyan/AAI/MS_Stage1/work/splits.json. Next: python scripts/03_convert_to_nnunet.py

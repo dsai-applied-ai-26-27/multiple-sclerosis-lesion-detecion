@@ -1,0 +1,13 @@
+QC summary: 115 scans | ok 107 | suspicious 7 | excluded 1
+
+EXCLUDED (1):
+  P049_T2 (train): T1 (almost) empty: brain overlap with FLAIR 0.00
+
+SUSPICIOUS (7):
+  P015_T1 (train): flagged by team inspection (mslesseg_qc.csv): T1 possibly misaligned with FLAIR
+  P020_T1 (train): flagged by team inspection (mslesseg_qc.csv): T1 possibly misaligned with FLAIR
+  P024_T1 (train): T2 brain region differs from FLAIR (overlap 0.65, T2 3311 mL vs FLAIR 1639 mL): skull not removed or partial coverage?
+  P044_T1 (train): FLAIR brain region differs from both T1 and T2 (overlap 0.70/0.78, FLAIR 3295 mL vs T1 2053 mL, T2 2285 mL): skull not removed in FLAIR?
+  P045_T1 (train): FLAIR brain region differs from both T1 and T2 (overlap 0.71/0.74, FLAIR 3493 mL vs T1 2015 mL, T2 2063 mL): skull not removed in FLAIR?
+  P052_T2 (train): T2 brain region differs from FLAIR (overlap 0.74, T2 3458 mL vs FLAIR 2105 mL): skull not removed or partial coverage?
+  P053_T1 (train): FLAIR brain region differs from both T1 and T2 (overlap 0.73/0.78, FLAIR 3331 mL vs T1 2072 mL, T2 2259 mL): skull not removed in FLAIR?

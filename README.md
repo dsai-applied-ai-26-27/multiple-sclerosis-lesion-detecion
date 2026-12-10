@@ -13,6 +13,6 @@ In this project, we aim to develop model capable of automatically segmenting mul
 
 **Split:** 5-fold cross-validation on the 53 training patients, grouped by patient so that all scans of one patient are in the same fold. The 22 test patients are evaluated once, at the end.
 
-**Metric:** lesion-wise F1 (a predicted lesion counts as detected if it overlaps a reference lesion by at least one voxel). Dice, absolute volume difference, and lesion-wise recall and precision are reported as supporting numbers.
+**Metric:** lesion-wise F1. A lesion is a 3D connected component (26-connectivity) of at least 3 mm³, in both the prediction and the reference. A predicted lesion counts as detected if it matches a reference lesion with IoU ≥ 0.35 (one-to-one, highest IoU first). The looser ISBI-2015 rule (overlap by at least one voxel) is reported as a sensitivity check. Dice, absolute volume difference, and lesion-wise recall and precision are reported as supporting numbers.
 
 **Open risk:** the second stage can only remove candidates, so a lesion missed by nnU-Net cannot be recovered. We will measure the lesion-wise recall of nnU-Net at several thresholds and pick the candidate threshold on the cross-validation folds.

@@ -1,0 +1,19 @@
+# outputs written by the scripts (scans, predictions, models, logs) - never commit
+work/
+*.nii
+*.nii.gz
+*.npz
+*.pt
+*.pth
+*.zip
+
+# Python / environments
+__pycache__/
+*.pyc
+.venv*/
+.ipynb_checkpoints/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/

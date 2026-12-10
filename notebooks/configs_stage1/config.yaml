@@ -1,0 +1,220 @@
+# =============================================================================
+# MS lesion segmentation - single configuration file
+# Every script reads this file. On the server you normally change ONLY paths.root.
+# Data paths below are inside paths.root (the AAI folder).
+# Paths starting with {project} are inside the code folder (MS_Stage1), so all results end up in MS_Stage1/work.
+# You can also override root without editing:  export MSL_ROOT=/some/path
+# =============================================================================
+
+paths:
+  root: /home/jovyan/AAI                      # CHANGE if needed: the folder that contains data/MSLesSeg (check with `pwd`)
+  # ---- input data (inside AAI, never changed) ----
+  downloads: data/MSLesSeg                    # where the zip files already are on the server
+  mslesseg: "data/MSLesSeg/MSLesSeg Dataset"  # preprocessed dataset (contains .../train and .../test). NOT the RAW folder
+  mslesseg_code: data/MSLesSeg/MSLesSeg-2024-main   # authors' code (preprocessing reference)
+  mslesseg_raw: data/MSLesSeg/MSLesSeg_RAW    # raw scans (no masks; only for preprocessing checks)
+  # ---- results (inside MS_Stage1/work, created automatically) ----
+  work: "{project}/work"
+  index_csv: "{project}/work/index.csv"        # written by 01, read by everything else
+  splits_json: "{project}/work/splits.json"    # written by 02
+  predictions: "{project}/work/predictions"    # <method>/<oof|test>/<case>.nii.gz (+ _prob.npz)
+  results: "{project}/work/results"
+  logs: "{project}/work/logs"
+  nnunet_raw: "{project}/work/nnUNet_raw"
+  nnunet_preprocessed: "{project}/work/nnUNet_preprocessed"
+  nnunet_results: "{project}/work/nnUNet_results"
+  swin_runs: "{project}/work/swin_unetr"
+  pretrained: "{project}/work/pretrained"
+
+seed: 42
+n_folds: 5
+num_workers: 8            # CPU processes for loading / metrics
+
+# ------------------------------------------------------- data quality (QC) ---
+# 01_verify_dataset.py inspects every scan automatically and gives it a status:
+#   ok / suspicious (kept, worth a look) / excluded (left out of training)
+# and writes work/qc/excluded/<case>/ and work/qc/suspicious/<case>/ with reason.txt + snapshot.png.
+# Test scans are never excluded.
+#
+# For comparison, the team's own inspection (mslesseg_qc.csv) found:
+#   P049_T2  T1 almost empty (raw T1 has only 31 slices)            -> expected: EXCLUDED
+#   P015_T1, P020_T1           T1 possibly misaligned               -> expected: suspicious
+#   P044_T1, P045_T1, P053_T1  FLAIR brain 3.3-3.5 L (skull?)       -> expected: suspicious
+#   P024_T1, P052_T2           T2 brain much larger than FLAIR      -> expected: suspicious
+# If the first run differs a lot from this list, tune the thresholds below.
+qc:
+  degenerate_below: 0.3       # T1/T2 brain overlap with FLAIR below this = sequence empty -> EXCLUDED
+  review_below: 0.8           # overlap below this = skull left in / partial coverage -> suspicious
+  # Alignment test (FLAIR vs T1/T2 mutual information compared with +-3 mm shifts).
+  # OFF: on real MSLesSeg scans it gave negative gains for more than half of the NORMAL scans
+  # (blurry T1/T2, upsampled from up to 6 mm slices), so it cannot tell good from bad.
+  # The numbers are still written to qc_report.csv for information.
+  align_check: false
+  align_shift_vox: 3
+  align_min_gain: 0.0
+  # Scans to put in the suspicious folder by hand, e.g. flagged by the team's own inspection:
+  manual_review:
+    P015_T1: "flagged by team inspection (mslesseg_qc.csv): T1 possibly misaligned with FLAIR"
+    P020_T1: "flagged by team inspection (mslesseg_qc.csv): T1 possibly misaligned with FLAIR"
+  # Manual decisions AFTER looking at the pictures in work/qc/ (then run 01 and 02 again):
+  force_exclude: {}           # e.g. {P015_T1: "T1 clearly shifted in the snapshot"}
+  force_keep: {}              # e.g. {P024_T1: "looked fine, only extra neck in T2"}
+
+# ---------------------------------------------------------------- download ---
+download:
+  files:
+    - name: MSLesSeg Dataset.zip
+      url: https://ndownloader.figshare.com/files/52771814
+      md5: cb30cfb13b0981443c300a5e51dd91cd
+      extract_to: mslesseg
+      required: true
+    - name: MSLesSeg-2024-main.zip
+      url: https://ndownloader.figshare.com/files/53623967
+      md5: 6236b036e17224613362702e712052e2
+      extract_to: mslesseg_code
+      required: true
+    - name: README.md
+      url: https://ndownloader.figshare.com/files/54605609
+      md5: 50ea39d80230c06b9bcd6018f3f4ab46
+      extract_to: null
+      required: true
+    - name: MSLesSeg_RAW.zip
+      url: https://ndownloader.figshare.com/files/53623946
+      md5: 8bae58b902c8b6ce4afb0bc5fc227959
+      extract_to: mslesseg_raw
+      required: false          # only with --with-raw
+
+# --------------------------------------------- lesion definition (fixed) ---
+# Fixed in advance, identical for every method (plan section 7.4 / 7.5).
+lesion:
+  connectivity: 26
+  min_size_mm3: 3.0
+  iou_threshold: 0.35
+  size_bins_mm3: [0, 10, 100, 400, .inf]
+  size_bin_names: [very_small, small, medium, large]
+
+# ------------------------------------------------- FLAIR threshold baseline ---
+baseline:
+  z_start: 1.5
+  z_stop: 5.0
+  z_step: 0.1
+  objective: dice          # dice | lesion_f1  (chosen on TRAINING scans only)
+
+# ---------------------------------------------------------------- nnU-Net ---
+nnunet:
+  dataset_id: 501
+  dataset_name: MSLesSeg
+  planner: nnUNetPlannerResEncM          # M ~ 9-11 GB VRAM; L ~ 24 GB (fits L40S, ~3x slower)
+  plans: nnUNetResEncUNetMPlans          # must match planner (L -> nnUNetResEncUNetLPlans)
+  configuration: 3d_fullres
+  trainer: nnUNetTrainerLogged           # our subclass = default nnU-Net + CSV/TensorBoard logs
+  num_epochs: 1000                       # nnU-Net default; use 250 for quick/ablation runs
+  folds: [0, 1, 2, 3, 4]
+  num_processes_preprocessing: 8
+  # Helper processes for data augmentation during training. They pass data through shared memory (/dev/shm).
+  # null = nnU-Net default (fast, needs /dev/shm of several GB). If training crashes with
+  # "unable to allocate shared memory", set 0 (no helpers: works with tiny /dev/shm, but ~2-4x slower).
+  # Our server has /dev/shm = 64 MB -> 0. Set back to null once the admin has enlarged /dev/shm.
+  num_proc_da: 0
+  # nnU-Net's own validation at the very end of training (writes fold_X/validation/summary.json).
+  # It also uses helper processes + shared memory, so it is skipped by default. Not needed: 07 predicts the
+  # same held-out scans without shared memory and 11 computes all metrics. true = run it (needs big /dev/shm).
+  final_validation: false
+
+# ----------------------------------------------------------- Swin UNETR ---
+swin:
+  roi_size: [96, 96, 96]       # patch size (pretrained weights were made for 96^3)
+  feature_size: 48             # must be 48 to use the pretrained encoder
+  use_checkpoint: true         # gradient checkpointing: less VRAM, a bit slower
+  pretrained_url: https://github.com/Project-MONAI/MONAI-extra-test-data/releases/download/0.8.1/model_swinvit.pt
+  use_pretrained: true
+  batch_size: 2                # scans per step
+  num_samples: 2               # patches per scan -> 4 patches per step
+  pos: 2                       # patch sampling ratio lesion-centred : random
+  neg: 1
+  num_epochs: 3333             # 3333 x 150 patches = 500k = SAME patch budget as nnU-Net (1000 x 250 x 2)
+  warmup_epochs: 50
+  lr: 1.0e-4
+  weight_decay: 1.0e-5
+  grad_clip: 12.0
+  amp_dtype: bfloat16          # bfloat16 (L40S supports it) | float16 | none
+  val_every: 10                # full-volume validation every N epochs
+  select_metric: lesion_f1     # best.pt is chosen by this (lesion_f1 | dice) - kept for reference only
+  predict_checkpoint: last     # which checkpoint 09 uses: last (final epoch, same as nnU-Net; no selection on the
+                               # held-out fold, so OOF scores stay unbiased) | best
+  cache_rate: 1.0              # fraction of scans kept in RAM (~95 MB each); lower if RAM is short
+  loader_workers: 0            # helper processes that cut patches; they use shared memory (/dev/shm).
+                               # Set 0 if training crashes with "unable to allocate shared memory".
+  sw_batch_size: 4
+  sw_overlap: 0.5
+  tta: true                    # mirror test-time augmentation (8 flips, same as nnU-Net)
+
+# --------------------------------------------------------------- ensemble ---
+ensemble:
+  members: [nnunet, swin_unetr]          # final = w*first + (1-w)*second
+  weight_step: 0.1
+  thresholds: [0.20, 0.25, 0.30, 0.35, 0.40, 0.45, 0.50, 0.55, 0.60, 0.65, 0.70]
+  objective: f1_l                        # mean lesion-wise F1 over OOF scans
+  # Second operating point of the SAME ensemble, for stage 2 (candidate generation = high recall).
+  # Chosen on OOF only: the (w, t) that finds >= target_sensitivity of all true lesions with the fewest
+  # false alarms per scan. Saved as predictions/ensemble_candidates/ (masks + probabilities).
+  # The balanced "ensemble" above stays the one compared with LST-AI / FLAMeS in the paper.
+  candidates:
+    enabled: true
+    method_name: ensemble_candidates
+    target_sensitivity: 0.90             # fraction of ALL true OOF lesions that must be found (ask stage 2)
+    rule: candidate                      # candidate: a lesion counts as found if a predicted lesion overlaps it
+                                         #   with IoU >= min_iou (merged neighbours and slightly too-big outlines
+                                         #   still count; a huge blob over half the brain does not)
+                                         # iou: stricter IoU >= 0.35 one-to-one rule of the final evaluation
+    min_iou: 0.1
+    thresholds: [0.02, 0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.45, 0.50]
+
+# ------------------------------------------- trained ensemble (stacking, 10b) ---
+stacking:
+  method_name: ensemble_stack            # folder name in predictions/
+  candidate_min_prob: 0.05               # voxels where both models are below this are background
+  max_candidates_per_scan: 200000        # random subsample if a scan has more candidate voxels
+  background_per_scan: 20000             # extra random "easy" brain voxels per scan
+  C: 1.0                                 # regularisation (smaller = simpler model)
+  max_iter: 1000
+  class_weight: null                     # null | balanced  (threshold is tuned anyway)
+  thresholds: [0.20, 0.25, 0.30, 0.35, 0.40, 0.45, 0.50, 0.55, 0.60, 0.65, 0.70]
+
+# -------------------------------------------------------------- benchmarks ---
+# LST-AI (Wiltgen et al. 2024, github.com/CompImg/LST-AI): T1 + FLAIR, trained on 491 scans from one
+# hospital in Munich -> no overlap with MSLesSeg. Installed in its OWN environment (.venv_lst), because it
+# needs a different PyTorch than nnU-Net (see GUIDE step 05a).
+lst_ai:
+  command: "{project}/.venv_lst/bin/lst"
+  # --stripped: our scans are already skull-stripped (skip HD-BET)
+  # --segment_only: we only need the lesion mask, not the location labels
+  extra_args: ["--stripped", "--segment_only"]
+  device: "0"                  # GPU 0, or "cpu"
+  threads: 8                   # CPU threads for its internal registration
+
+# FLAMeS (La Rosa et al. 2025): nnU-Net on FLAIR only, weights on Hugging Face
+# (repo FrancescoLR/FLAMeS-model, file Dataset004_WML.zip; same settings as the authors' web app).
+# 05b_run_flames.py --download fetches and unzips them into results_dir.
+# Leakage check done: the FLAMeS paper uses MSLesSeg (n=51) as an EXTERNAL evaluation set (with MSSEG-2 and
+# a clinical cohort), so MSLesSeg was not in its training data -> fair benchmark. Its published MSLesSeg
+# score is a sanity check for our run.
+flames:
+  hf_repo: FrancescoLR/FLAMeS-model
+  hf_file: Dataset004_WML.zip
+  results_dir: "{project}/work/benchmarks/flames"
+  dataset: "004"
+  configuration: 3d_fullres
+  trainer: nnUNetTrainer_8000epochs
+  plans: nnUNetPlans
+  folds: null                  # null = use every fold_* folder found in the downloaded model
+
+# ----------------------------------------------------------- evaluation ---
+evaluate:
+  methods: null                # null = every folder found in paths.predictions
+
+stats:
+  reference_method: ensemble   # the method all others are tested against
+  test_metrics: [dice, f1_l, sens_l, ppv_l, fp_per_scan, hd95, avd]
+  n_bootstrap: 10000
+  alpha: 0.05
