@@ -1,0 +1,4 @@
+{
+  "z_threshold": 1.7,
+  "objective": "dice"
+}

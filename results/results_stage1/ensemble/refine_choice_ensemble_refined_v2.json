@@ -1,0 +1,13 @@
+{
+  "method": "ensemble_refined_v2",
+  "source": "ensemble",
+  "t": 0.35,
+  "t_low": 0.05,
+  "rel": 0.0,
+  "sep": false,
+  "h": null,
+  "oof_f1_l": 0.6657115287869713,
+  "oof_dice": 0.7439320094679387,
+  "oof_f1_l_unchanged": 0.6353188797974215,
+  "oof_dice_unchanged": 0.7465254422292176
+}

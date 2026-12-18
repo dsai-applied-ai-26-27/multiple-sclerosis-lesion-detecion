@@ -1,0 +1,45 @@
+Missed-lesion analysis: ensemble_refined (w=0.6, t=0.35), oof, 92 scans, 2449 true lesions
+
+1. Every true lesion in one group
+   detected         1591  ( 65.0 %)
+   merged            209  (  8.5 %)
+   poor_outline      138  (  5.6 %)
+   too_small_pred      0  (  0.0 %)
+   weak              120  (  4.9 %)
+   faint              83  (  3.4 %)
+   unseen            308  ( 12.6 %)
+
+2. Groups by lesion size (number of lesions)
+group       detected  merged  poor_outline  too_small_pred  weak  faint  unseen  total
+size                                                                                  
+very_small         3      18            10               0     6     13      58    108
+small            869     108            85               0    95     60     225   1442
+medium           483      52            35               0    16      9      25    620
+large            236      31             8               0     3      1       0    279
+
+   same in % of the lesions of that size
+group       detected  merged  poor_outline  too_small_pred  weak  faint  unseen
+size                                                                           
+very_small       2.8    16.7           9.3             0.0   5.6   12.0    53.7
+small           60.3     7.5           5.9             0.0   6.6    4.2    15.6
+medium          77.9     8.4           5.6             0.0   2.6    1.5     4.0
+large           84.6    11.1           2.9             0.0   1.1    0.4     0.0
+
+3. Missed lesions (not detected)
+   858 missed. Could be recovered without retraining, in principle:
+     merged         209  -> split the blobs (e.g. watershed on the probability map)
+     poor_outline   138  -> refine the outline; median predicted/true size 2.03
+     too_small        0  -> keep spots under 3 mm^3 (rule is fixed, so not allowed)
+     weak           120  -> lower threshold / per-lesion threshold
+   Hard to recover: faint 83, unseen 308
+   Not marked but seen by ONE model alone (p >= 0.35): 78 of 511
+
+4. Predicted lesions (2332): true 1591, touching a true lesion but IoU < 0.35 259, false (no overlap with any true lesion) 482 = 5.2 per scan
+   false lesions by size and mean ensemble probability:
+mean probability  (0.0, 0.4]  (0.4, 0.5]  (0.5, 0.6]  (0.6, 0.7]  (0.7, 0.8]  (0.8, 1.0]
+size                                                                                    
+very_small                34           4           3           2           0           0
+small                    169          56          65          34          13           3
+medium                    38           8          15          16          11           3
+large                      3           1           2           1           1           0
+   median mean probability: false 0.40  vs  true 0.74

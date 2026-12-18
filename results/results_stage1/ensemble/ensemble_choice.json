@@ -1,0 +1,31 @@
+{
+  "members": [
+    "nnunet",
+    "swin_unetr"
+  ],
+  "ensemble": {
+    "w": 0.6,
+    "t": 0.35,
+    "oof_f1_l": 0.6353188797974216,
+    "oof_dice": 0.7465279748100678,
+    "oof_sens_l_cand": 0.7296855859534503,
+    "oof_fp_per_scan": 6.565217391304348
+  },
+  "w": 0.6,
+  "t": 0.35,
+  "oof_f1_l": 0.6353188797974216,
+  "oof_dice": 0.7465279748100678,
+  "candidates": {
+    "method": "ensemble_candidates",
+    "w": 0.8,
+    "t": 0.02,
+    "rule": "candidate",
+    "min_iou": 0.1,
+    "target_sensitivity": 0.9,
+    "oof_sensitivity": 0.7905267456104532,
+    "oof_fp_per_scan": 13.66304347826087,
+    "oof_fp_vol_ml_per_scan": 3.442282608695652,
+    "oof_f1_l": 0.5739275240249044,
+    "oof_dice": 0.7307836264040598
+  }
+}

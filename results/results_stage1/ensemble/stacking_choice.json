@@ -1,0 +1,17 @@
+{
+  "threshold": 0.2,
+  "oof_f1_l": 0.5482397959729757,
+  "oof_dice": 0.7263626398487865,
+  "n_train_voxels": 3290104,
+  "features": [
+    "p_a",
+    "p_b",
+    "logit_a",
+    "logit_b",
+    "abs_diff",
+    "product",
+    "flair_z",
+    "t1_z",
+    "t2_z"
+  ]
+}
